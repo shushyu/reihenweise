@@ -1,0 +1,107 @@
+name: Release
+
+# Startet mit einem Tag wie v0.1.0 und hängt .deb, .rpm und Windows-.zip an das GitHub-Release.
+# macOS ist vorerst ausgesetzt (Runner bei GitHub nicht verfügbar); das Skript liegt in packaging/macos/.
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version prüfen
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          CARGO=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
+          if [ "$TAG" != "$CARGO" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu Cargo.toml (version = $CARGO)"
+            exit 1
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+  deb:
+    name: .deb (Ubuntu 22.04)
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-deb --locked
+      - run: cargo deb --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: target/debian/*.deb
+
+  rpm:
+    name: .rpm (Rocky Linux 8)
+    needs: version
+    runs-on: ubuntu-latest
+    container: rockylinux:8
+    steps:
+      - name: Abhängigkeiten
+        run: |
+          dnf install -y gcc git tar xz libxkbcommon-devel mesa-libGL-devel mesa-libEGL-devel \
+            wayland-devel libX11-devel libXcursor-devel libXrandr-devel libXi-devel
+      - uses: actions/checkout@v7
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo install cargo-generate-rpm --locked
+      - run: cargo build --release --locked
+      - run: cargo generate-rpm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpm
+          path: target/generate-rpm/*.rpm
+
+  windows:
+    name: Windows (.zip)
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked
+      - name: Paket
+        shell: pwsh
+        run: |
+          $v = "${{ needs.version.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path pkg | Out-Null
+          Copy-Item target/release/reihenweise.exe pkg/reihenweise.exe
+          Copy-Item LICENSE, README.md, assets/fonts/OFL-Inter.txt pkg/
+          Compress-Archive -Path pkg/* -DestinationPath "reihenweise-$v-windows-x64.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: reihenweise-*-windows-x64.zip
+
+  release:
+    name: GitHub-Release
+    needs: [version, deb, rpm, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: pakete
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: reihenweise ${{ needs.version.outputs.version }}
+          files: pakete/*
+          generate_release_notes: true

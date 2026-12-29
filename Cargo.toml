@@ -1,0 +1,79 @@
+[package]
+name = "reihenweise"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Schlichtes Stapelspiel: Steine fallen, volle Reihen verschwinden. Mit Bestenliste."
+license = "MIT"
+authors = ["Aleks"]
+readme = "README.md"
+categories = ["games"]
+keywords = ["spiel", "stapeln", "puzzle", "egui"]
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = [
+  "accesskit",
+  "clipboard",
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.9.1"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+cpal = "0.18.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# ---------- Linux-Pakete ----------
+
+[package.metadata.deb]
+name = "reihenweise"
+maintainer = "Aleks"
+section = "games"
+priority = "optional"
+extended-description = "Schlichtes Stapelspiel: Steine aus vier Feldern fallen herunter, volle Reihen verschwinden. Mit Menü, leisen Tönen und einer Bestenliste mit Namen."
+depends = "$auto, libgl1, libegl1, libxkbcommon0, libx11-6, libxcursor1, libxrandr2, libxi6, libwayland-client0"
+assets = [
+  ["target/release/reihenweise", "usr/bin/", "755"],
+  ["packaging/linux/reihenweise.desktop", "usr/share/applications/", "644"],
+  ["packaging/icons/reihenweise.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+  ["packaging/icons/reihenweise-256.png", "usr/share/icons/hicolor/256x256/apps/reihenweise.png", "644"],
+  ["assets/fonts/OFL-Inter.txt", "usr/share/doc/reihenweise/", "644"],
+]
+
+[package.metadata.generate-rpm]
+summary = "Schlichtes Stapelspiel mit Bestenliste."
+license = "MIT"
+assets = [
+  { source = "target/release/reihenweise", dest = "/usr/bin/reihenweise", mode = "755" },
+  { source = "packaging/linux/reihenweise.desktop", dest = "/usr/share/applications/reihenweise.desktop", mode = "644" },
+  { source = "packaging/icons/reihenweise.svg", dest = "/usr/share/icons/hicolor/scalable/apps/reihenweise.svg", mode = "644" },
+  { source = "packaging/icons/reihenweise-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/reihenweise.png", mode = "644" },
+  { source = "assets/fonts/OFL-Inter.txt", dest = "/usr/share/doc/reihenweise/OFL-Inter.txt", mode = "644", doc = true },
+]
+auto-req = "auto"
+
+[package.metadata.generate-rpm.requires]
+"mesa-libGL" = "*"
+"mesa-libEGL" = "*"
+"libxkbcommon" = "*"
+"libX11" = "*"
+"libXcursor" = "*"
+"libXrandr" = "*"
+"libXi" = "*"
+"libwayland-client" = "*"

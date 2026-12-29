@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=reihenweise
+GenericName=Stapelspiel
+Comment=Steine stapeln, Reihen füllen, Punkte sammeln
+Exec=reihenweise
+Icon=reihenweise
+Terminal=false
+Categories=Game;BlocksGame;
+Keywords=Spiel;Steine;Stapeln;Reihen;Bestenliste;
+StartupWMClass=reihenweise
